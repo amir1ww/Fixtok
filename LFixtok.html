@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Fixtok</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000;
+      font-family: Arial, sans-serif;
+      color: white;
+      height: 100vh;
+      overflow: hidden;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #app { display: none; width: 100%; height: 100%; position: relative; }
+    #registerScreen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111; }
+    .form { display: flex; flex-direction: column; gap: 15px; width: 80%; max-width: 300px; }
+    .form input { padding: 12px; border-radius: 8px; border: none; font-size: 16px; }
+    .form button { padding: 12px; background: #ff0050; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    .video-screen { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
+    .video-feed { position: relative; width: 100%; height: 100%; }
+    .video-item {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      transform: scale(var(--video-scale, 1));
+      transform-origin: center center;
+    }
+    .action-buttons {
+      position: absolute; right: 15px; bottom: 140px; display: flex; flex-direction: column; align-items: center; gap: 20px; z-index: 10;
+    }
+    .btn {
+      background: rgba(0,0,0,0.5); color: white; border: none; border-radius: 50%; width: 48px; height: 48px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
+    }
+    .btn span { font-size: 12px; margin-top: 2px; }
+    .user-info {
+      position: absolute; left: 15px; bottom: 110px; color: white; z-index: 10;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .avatar-small {
+      width: 44px; height: 44px; border-radius: 50%; background: #555; object-fit: cover; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .user-text { display: flex; flex-direction: column; }
+    .username { font-size: 16px; font-weight: bold; }
+    .description { font-size: 13px; opacity: 0.8; }
+    .subscribe-plus, .message-btn {
+      background: #ff0050; border: none; color: white; border-radius: 50%; width: 30px; height: 30px;
+      font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.3s; flex-shrink: 0; margin: 0 5px;
+    }
+    .subscribe-plus.subscribed { background: #4a4a4a; color: #ccc; }
+    .message-btn { background: #007bff; font-size: 16px; }
+    .delete-btn {
+      background: rgba(255,0,0,0.7); border: none; color: white; border-radius: 50%; width: 48px; height: 48px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; cursor: pointer;
+    }
+    .sound-btn, .settings-btn {
+      position: absolute; top: 20px; background: rgba(0,0,0,0.5); border: none; color: white;
+      font-size: 24px; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 20; cursor: pointer;
+    }
+    .sound-btn { right: 20px; }
+    .settings-btn { left: 20px; }
+    .bottom-menu {
+      position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around;
+      background: rgba(18,18,18,0.9); padding: 10px 0; z-index: 50; backdrop-filter: blur(5px);
+    }
+    .menu-btn { background: none; border: none; color: #888; font-size: 16px; padding: 5px; }
+    .menu-btn.active { color: white; }
+    .profile-screen { display: none; padding: 30px 20px; background: #000; min-height: 100vh; overflow-y: auto; }
+    .profile-info { text-align: center; margin-top: 30px; }
+    .avatar-large { width: 80px; height: 80px; border-radius: 50%; background: #333; margin: 0 auto 10px; object-fit: cover; }
+    .avatar-upload { display: block; margin: 10px auto; font-size: 12px; color: #aaa; }
+    .video-count { margin: 10px 0; opacity: 0.7; }
+    .profile-tabs { display: flex; justify-content: center; margin: 15px 0; gap: 20px; flex-wrap: wrap; }
+    .profile-tab { background: none; border: none; color: #888; font-size: 16px; padding: 5px 10px; cursor: pointer; }
+    .profile-tab.active { color: white; border-bottom: 2px solid #ff0050; }
+    .my-videos, .saved-videos { margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; }
+    .my-videos video, .saved-videos video { width: 100px; height: 150px; object-fit: cover; margin: 5px; border-radius: 5px; }
+    .subscriptions-list, .subscribers-list { margin-top: 15px; text-align: left; padding: 0 20px; }
+    .sub-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #222; }
+    .sub-item img { width: 40px; height: 40px; border-radius: 50%; background: #333; object-fit: cover; }
+    .upload-screen { display: none; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111; }
+    .upload-btn { padding: 15px 30px; background: #ff0050; border: none; border-radius: 10px; color: white; font-size: 18px; margin: 10px; cursor: pointer; }
+    .logout {
+      position: absolute; top: 10px; right: 10px; background: none; border: 1px solid white; color: white;
+      padding: 5px 10px; border-radius: 5px; font-size: 12px; z-index: 20;
+    }
+    .user-profile-modal {
+      display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 200;
+      overflow-y: auto; padding: 20px;
+    }
+    .back-btn { background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-bottom: 20px; }
+    .modal-user-info { text-align: center; }
+    .modal-avatar { width: 80px; height: 80px; border-radius: 50%; background: #333; margin: 0 auto 10px; object-fit: cover; }
+    .modal-username { font-size: 22px; font-weight: bold; }
+    .modal-stats { margin: 10px 0; font-size: 14px; opacity: 0.8; }
+    .modal-videos { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+    .modal-videos video { width: 100px; height: 150px; object-fit: cover; margin: 5px; border-radius: 5px; }
+    .modal {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a; z-index: 100;
+      border-top-left-radius: 20px; border-top-right-radius: 20px; max-height: 50vh; overflow-y: auto; padding: 15px;
+    }
+    .modal input { width: 100%; padding: 10px; border-radius: 20px; border: none; margin-bottom: 10px; }
+    .comment-item { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #333; position: relative; }
+    .comment-user { font-weight: bold; }
+    .comment-text { margin-top: 5px; }
+    .comment-delete {
+      position: absolute; top: 0; right: 0; background: none; border: none; color: #ff5555; font-size: 16px; cursor: pointer; display: none;
+    }
+    .comment-item.my-comment .comment-delete { display: block; }
+    .settings-modal {
+      display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: #1a1a1a; border-radius: 15px; padding: 20px; z-index: 300; width: 80%; max-width: 300px;
+      color: white;
+    }
+    .settings-modal h3 { margin-bottom: 15px; text-align: center; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
+    .setting-row input[type=range] { width: 60%; }
+    .close-settings { background: #ff0050; border: none; color: white; padding: 8px 15px; border-radius: 10px; cursor: pointer; width: 100%; margin-top: 15px; }
+    .chats-screen {
+      display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000;
+      z-index: 150; overflow-y: auto; padding: 20px; padding-bottom: 80px;
+    }
+    .chats-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+    .chats-header h2 { margin: 0; flex: 1; }
+    .back-arrow { background: none; border: none; color: white; font-size: 28px; cursor: pointer; padding: 5px; }
+    .chats-list { margin-top: 20px; }
+    .chat-item { display: flex; align-items: center; gap: 15px; padding: 15px 0; border-bottom: 1px solid #222; cursor: pointer; }
+    .chat-item img { width: 50px; height: 50px; border-radius: 50%; background: #333; object-fit: cover; }
+    .chat-item-info { flex: 1; }
+    .chat-item-name { font-weight: bold; }
+    .chat-item-last { font-size: 13px; opacity: 0.7; margin-top: 3px; }
+    .chat-modal {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #1a1a1a; z-index: 250;
+      border-top-left-radius: 20px; border-top-right-radius: 20px; max-height: 70vh; overflow-y: auto; padding: 15px;
+      color: white;
+    }
+    .chat-messages { max-height: 40vh; overflow-y: auto; margin-bottom: 10px; }
+    .chat-msg { margin: 5px 0; padding: 5px 10px; border-radius: 15px; max-width: 80%; clear: both; }
+    .chat-msg.mine { background: #007bff; float: right; }
+    .chat-msg.other { background: #333; float: left; }
+    .chat-input-area { display: flex; gap: 10px; }
+    .chat-input-area input { flex: 1; }
+    .chat-input-area button { background: #ff0050; border: none; color: white; border-radius: 20px; padding: 10px 15px; cursor: pointer; }
+    .chat-not-subscribed { color: #ff5555; text-align: center; margin: 10px 0; }
+    .delete-chat-btn { background: #ff4444; border: none; color: white; padding: 10px; border-radius: 20px; width: 100%; margin-top: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<!-- Регистрация -->
+<div id="registerScreen">
+  <h2>Регистрация</h2>
+  <div class="form">
+    <input type="text" id="regUsername" placeholder="Придумай никнейм">
+    <input type="password" id="regPassword" placeholder="Пароль">
+    <button onclick="register()">Создать аккаунт</button>
+    <p style="text-align:center;">Уже есть аккаунт? <a href="#" onclick="showLogin()" style="color:#ff0050;">Войти</a></p>
+  </div>
+</div>
+
+<!-- Приложение -->
+<div id="app">
+  <button class="logout" onclick="logout()">Выйти</button>
+
+  <div id="feedScreen" class="video-screen">
+    <div class="video-feed" id="videoContainer"></div>
+    <button class="settings-btn" onclick="openSettings()">⚙️</button>
+    <button class="sound-btn" id="soundToggle" onclick="toggleSound()">🔊</button>
+  </div>
+
+  <div id="uploadScreen" class="upload-screen">
+    <h2>Загрузи своё видео</h2>
+    <input type="file" id="videoInput" accept="video/*" style="display:none">
+    <button class="upload-btn" onclick="document.getElementById('videoInput').click()">Выбрать видео</button>
+    <button class="upload-btn" onclick="uploadVideo()">Загрузить в ленту</button>
+    <p id="uploadStatus"></p>
+  </div>
+
+  <div id="profileScreen" class="profile-screen">
+    <div class="profile-info">
+      <img id="profileAvatar" class="avatar-large" src="" alt="Аватар" style="display:none;">
+      <div id="defaultAvatar" class="avatar-large" style="display:flex; align-items:center; justify-content:center;">👤</div>
+      <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="handleAvatarUpload(event)">
+      <a href="#" class="avatar-upload" onclick="document.getElementById('avatarInput').click(); return false;">Сменить аватар</a>
+      <h2 id="profileName">@username</h2>
+      <p class="video-count" id="profileVideoCount">0 видео</p>
+      <p id="subscribersCount">0 подписчиков</p>
+    </div>
+    <div class="profile-tabs">
+      <button class="profile-tab active" data-tab="videos" onclick="switchProfileTab('videos')">Видео</button>
+      <button class="profile-tab" data-tab="saved" onclick="switchProfileTab('saved')">Избранное</button>
+      <button class="profile-tab" data-tab="subscriptions" onclick="switchProfileTab('subscriptions')">Подписки</button>
+      <button class="profile-tab" data-tab="subscribers" onclick="switchProfileTab('subscribers')">Подписчики</button>
+    </div>
+    <div id="profileVideos" class="my-videos"></div>
+    <div id="profileSaved" class="saved-videos" style="display:none;"></div>
+    <div id="profileSubscriptions" class="subscriptions-list" style="display:none;"></div>
+    <div id="profileSubscribers" class="subscribers-list" style="display:none;"></div>
+  </div>
+
+  <!-- Экран чатов -->
+  <div id="chatsScreen" class="chats-screen">
+    <div class="chats-header">
+      <button class="back-arrow" onclick="switchScreen('feedScreen')">←</button>
+      <h2>Чаты</h2>
+    </div>
+    <div id="chatsList" class="chats-list"></div>
+    <p id="noChatsMsg" style="text-align:center; opacity:0.5; display:none;">Нет чатов. Подпишитесь на авторов, чтобы начать общение.</p>
+  </div>
+
+  <!-- Профиль другого пользователя -->
+  <div id="userProfileModal" class="user-profile-modal">
+    <button class="back-btn" onclick="closeUserProfile()">← Назад</button>
+    <div class="modal-user-info">
+      <img id="modalAvatar" class="modal-avatar" src="" style="display:none;">
+      <div id="modalDefaultAvatar" class="modal-avatar" style="display:flex; align-items:center; justify-content:center;">👤</div>
+      <h2 id="modalUsername">@user</h2>
+      <div class="modal-stats" id="modalStats"></div>
+    </div>
+    <div class="modal-videos" id="modalVideos"></div>
+  </div>
+
+  <div class="bottom-menu">
+    <button class="menu-btn active" data-screen="feedScreen" onclick="switchScreen('feedScreen')">🏠</button>
+    <button class="menu-btn" data-screen="uploadScreen" onclick="switchScreen('uploadScreen')">➕</button>
+    <button class="menu-btn" data-screen="chatsScreen" onclick="switchScreen('chatsScreen')">💬</button>
+    <button class="menu-btn" data-screen="profileScreen" onclick="switchScreen('profileScreen')">👤</button>
+  </div>
+</div>
+
+<!-- Модалка комментариев -->
+<div class="modal" id="commentsModal">
+  <h3>Комментарии</h3>
+  <div id="commentsList"></div>
+  <input type="text" id="commentInput" placeholder="Напишите комментарий...">
+  <button onclick="addComment()" style="background:#ff0050; color:white; border:none; padding:10px; border-radius:20px; width:100%;">Отправить</button>
+  <button onclick="closeComments()" style="background:#333; color:white; border:none; padding:10px; border-radius:20px; width:100%; margin-top:5px;">Закрыть</button>
+</div>
+
+<!-- Модалка чата -->
+<div class="chat-modal" id="chatModal">
+  <h3>Чат с <span id="chatPartner"></span></h3>
+  <div class="chat-messages" id="chatMessages"></div>
+  <div id="chatNotSubscribed" class="chat-not-subscribed" style="display:none;">Вы должны быть подписаны, чтобы отправлять сообщения.</div>
+  <div class="chat-input-area" id="chatInputArea">
+    <input type="text" id="chatInput" placeholder="Сообщение...">
+    <button onclick="sendMessage()">Отправить</button>
+  </div>
+  <button class="delete-chat-btn" onclick="deleteCurrentChat()">🗑️ Удалить чат</button>
+  <button onclick="closeChat()" style="background:#333; color:white; border:none; padding:10px; border-radius:20px; width:100%; margin-top:5px;">Закрыть</button>
+</div>
+
+<!-- Модалка настроек -->
+<div class="settings-modal" id="settingsModal">
+  <h3>Настройки</h3>
+  <div class="setting-row">
+    <span>Масштаб видео</span>
+    <input type="range" id="scaleSlider" min="0.5" max="2" step="0.1" value="1" oninput="applyScale(this.value)">
+  </div>
+  <p style="text-align:center; font-size:14px;">Текущий масштаб: <span id="scaleValue">1.0</span></p>
+  <button class="close-settings" onclick="closeSettings()">Закрыть</button>
+</div>
+
+<script>
+  // ========== База данных ==========
+  let db;
+  const DB_NAME = 'MyTikTokDB';
+  const STORE_NAME = 'videos';
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+        }
+      };
+      request.onsuccess = (e) => { db = e.target.result; resolve(db); };
+      request.onerror = (e) => reject(e);
+    });
+  }
+
+  async function saveVideo(blob, name, user) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.add({ blob, name, user, timestamp: Date.now() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = (e) => reject(e);
+    });
+  }
+
+  async function deleteVideo(id) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.delete(id);
+      request.onsuccess = () => resolve();
+      request.onerror = (e) => reject(e);
+    });
+  }
+
+  async function getAllVideos() {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = (e) => reject(e);
+    });
+  }
+
+  // ========== Глобальные переменные ==========
+  let currentUser = null;
+  let currentFeedIndex = 0;
+  let allVideos = [];
+  let isSoundOn = true;
+  let currentOpenVideoId = null;
+  let currentChatPartner = null;
+
+  // ========== Хранилища ==========
+  function getLikesData() { return JSON.parse(localStorage.getItem('likesData') || '{}'); }
+  function saveLikesData(data) { localStorage.setItem('likesData', JSON.stringify(data)); }
+  function getCommentsData() { return JSON.parse(localStorage.getItem('commentsData') || '{}'); }
+  function saveCommentsData(data) { localStorage.setItem('commentsData', JSON.stringify(data)); }
+  function getSubscriptionsData() { return JSON.parse(localStorage.getItem('subscriptionsData') || '{}'); }
+  function saveSubscriptionsData(data) { localStorage.setItem('subscriptionsData', JSON.stringify(data)); }
+  function getAvatarsData() { return JSON.parse(localStorage.getItem('avatarsData') || '{}'); }
+  function saveAvatarsData(data) { localStorage.setItem('avatarsData', JSON.stringify(data)); }
+  function getChatData() { return JSON.parse(localStorage.getItem('chatData') || '{}'); }
+  function saveChatData(data) { localStorage.setItem('chatData', JSON.stringify(data)); }
+  function getSavedVideosData() { return JSON.parse(localStorage.getItem('savedVideosData') || '{}'); }
+  function saveSavedVideosData(data) { localStorage.setItem('savedVideosData', JSON.stringify(data)); }
+
+  // ========== Настройки масштаба ==========
+  function getScaleSetting() { return parseFloat(localStorage.getItem('videoScale')) || 1; }
+  function setScaleSetting(val) {
+    localStorage.setItem('videoScale', val);
+    document.documentElement.style.setProperty('--video-scale', val);
+    document.getElementById('scaleValue').textContent = parseFloat(val).toFixed(1);
+    const slider = document.getElementById('scaleSlider');
+    if (slider) slider.value = val;
+  }
+  function openSettings() {
+    document.getElementById('settingsModal').style.display = 'block';
+    const currentScale = getScaleSetting();
+    document.getElementById('scaleSlider').value = currentScale;
+    document.getElementById('scaleValue').textContent = currentScale.toFixed(1);
+  }
+  function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
+  function applyScale(val) { setScaleSetting(val); }
+  function initScale() {
+    const saved = getScaleSetting();
+    document.documentElement.style.setProperty('--video-scale', saved);
+    document.getElementById('scaleValue').textContent = saved.toFixed(1);
+  }
+
+  // ========== Регистрация / Вход ==========
+  function register() {
+    const username = document.getElementById('regUsername').value.trim();
+    const password = document.getElementById('regPassword').value.trim();
+    if (!username || !password) return alert('Заполни все поля');
+    if (localStorage.getItem('user_' + username)) return alert('Никнейм занят');
+    const user = { username, password };
+    localStorage.setItem('user_' + username, JSON.stringify(user));
+    currentUser = user;
+    localStorage.setItem('currentUser', username);
+    enterApp();
+  }
+  function showLogin() {
+    const username = prompt('Введи никнейм');
+    if (!username) return;
+    const userData = localStorage.getItem('user_' + username);
+    if (!userData) return alert('Аккаунт не найден');
+    const user = JSON.parse(userData);
+    const password = prompt('Введи пароль');
+    if (password !== user.password) return alert('Неверный пароль');
+    currentUser = user;
+    localStorage.setItem('currentUser', username);
+    enterApp();
+  }
+  function checkAuth() {
+    const savedUser = localStorage.getItem('currentUser');
+    if (savedUser) {
+      const userData = localStorage.getItem('user_' + savedUser);
+      if (userData) { currentUser = JSON.parse(userData); enterApp(); return; }
+    }
+    document.getElementById('registerScreen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+  function enterApp() {
+    document.getElementById('registerScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('profileName').textContent = '@' + currentUser.username;
+    initScale();
+    loadAllVideos();
+    switchScreen('feedScreen');
+    loadProfileAvatar();
+  }
+  function logout() {
+    localStorage.removeItem('currentUser');
+    currentUser = null; allVideos = [];
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('registerScreen').style.display = 'flex';
+    document.getElementById('videoContainer').innerHTML = '';
+    closeComments(); closeUserProfile(); closeSettings(); closeChat();
+  }
+
+  // ========== Аватарки ==========
+  function loadProfileAvatar() {
+    if (!currentUser) return;
+    const avatars = getAvatarsData();
+    const avatarData = avatars[currentUser.username];
+    const img = document.getElementById('profileAvatar');
+    const def = document.getElementById('defaultAvatar');
+    if (avatarData) { img.src = avatarData; img.style.display = 'block'; def.style.display = 'none'; }
+    else { img.style.display = 'none'; def.style.display = 'flex'; }
+  }
+  function handleAvatarUpload(event) {
+    const file = event.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const avatars = getAvatarsData();
+      avatars[currentUser.username] = e.target.result;
+      saveAvatarsData(avatars);
+      loadProfileAvatar();
+      if (document.getElementById('feedScreen').style.display !== 'none') renderFeed();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ========== Звук ==========
+  function toggleSound() {
+    isSoundOn = !isSoundOn;
+    document.getElementById('soundToggle').textContent = isSoundOn ? '🔊' : '🔇';
+    document.querySelectorAll('#videoContainer video').forEach(v => v.muted = !isSoundOn);
+  }
+
+  // ========== Экраны ==========
+  function switchScreen(screenId) {
+    ['feedScreen','uploadScreen','profileScreen','chatsScreen'].forEach(id => {
+      document.getElementById(id).style.display = (id === screenId) ? (id === 'uploadScreen' ? 'flex' : 'block') : 'none';
+    });
+    if (screenId !== 'feedScreen') {
+      document.querySelectorAll('#videoContainer video').forEach(v => v.pause());
+    } else {
+      const videos = document.querySelectorAll('#videoContainer video');
+      if (videos.length > currentFeedIndex) videos[currentFeedIndex].play().catch(()=>{});
+    }
+    document.querySelectorAll('.menu-btn').forEach(btn => {
+      btn.classList.remove('active');
+      if (btn.dataset.screen === screenId) btn.classList.add('active');
+    });
+    if (screenId === 'profileScreen') updateProfile();
+    if (screenId === 'chatsScreen') renderChatsList();
+    closeComments(); closeUserProfile(); closeChat();
+  }
+
+  // ========== Лента ==========
+  async function loadAllVideos() {
+    const dbVideos = await getAllVideos();
+    allVideos = [];
+    for (let vid of dbVideos) {
+      const blob = vid.blob;
+      const url = URL.createObjectURL(blob);
+      allVideos.push({ id: vid.id, blob, url, name: vid.name || 'Без названия', user: vid.user });
+    }
+    renderFeed();
+    if (document.getElementById('profileScreen').style.display === 'block') updateProfile();
+  }
+
+  function renderFeed() {
+    const container = document.getElementById('videoContainer');
+    container.innerHTML = '';
+    if (allVideos.length === 0) {
+      container.innerHTML = '<div style="color:white; text-align:center; padding-top:40vh;">Нет видео. Загрузи первое!</div>';
+      return;
+    }
+
+    const likesData = getLikesData();
+    const subscriptionsData = getSubscriptionsData();
+    const avatarsData = getAvatarsData();
+    const savedData = getSavedVideosData();
+    const userSaved = currentUser ? (savedData[currentUser.username] || []) : [];
+
+    allVideos.forEach((vid, index) => {
+      const videoLikes = likesData[vid.id] || { count: 0, users: [] };
+      const isLiked = currentUser && videoLikes.users.includes(currentUser.username);
+      const isSubscribed = currentUser && subscriptionsData[vid.user]?.includes(currentUser.username);
+      const avatarUrl = avatarsData[vid.user];
+      const isOwner = currentUser && vid.user === currentUser.username;
+      const isSaved = userSaved.includes(vid.id);
+
+      const item = document.createElement('div');
+      item.className = 'video-item';
+      item.style.transform = `translateY(${index * 100}%)`;
+
+      let subscribeBtnHtml = '';
+      let messageBtnHtml = '';
+      if (currentUser && vid.user !== currentUser.username) {
+        if (!isSubscribed) {
+          subscribeBtnHtml = `<button class="subscribe-plus" data-author="${vid.user}">+</button>`;
+        } else {
+          subscribeBtnHtml = `<button class="subscribe-plus subscribed" data-author="${vid.user}">🔧</button>`;
+          messageBtnHtml = `<button class="message-btn" data-author="${vid.user}">✉️</button>`;
+        }
+      }
+
+      const deleteBtnHtml = isOwner ? `<button class="btn delete-btn" data-video-id="${vid.id}">🗑️</button>` : '';
+      const saveBtnHtml = `<button class="btn save-btn" data-video-id="${vid.id}">${isSaved ? '📌' : '📍'}</button>`;
+
+      item.innerHTML = `
+        <video src="${vid.url}" loop playsinline ${isSoundOn ? '' : 'muted'}></video>
+        <div class="action-buttons">
+          <button class="btn like-btn" data-video-id="${vid.id}">
+            ${isLiked ? '❤️‍🔥' : '🤍'}<span class="like-count">${videoLikes.count}</span>
+          </button>
+          <button class="btn comment-btn" data-video-id="${vid.id}">💬<span>0</span></button>
+          <button class="btn share-btn">🔗</button>
+          ${saveBtnHtml}
+          ${deleteBtnHtml}
+        </div>
+        <div class="user-info">
+          ${avatarUrl ? `<img src="${avatarUrl}" class="avatar-small" data-username="${vid.user}">` : `<div class="avatar-small" data-username="${vid.user}" style="display:flex; align-items:center; justify-content:center; font-size:20px;">👤</div>`}
+          ${subscribeBtnHtml}
+          ${messageBtnHtml}
+          <div class="user-text">
+            <span class="username">@${vid.user}</span>
+            <span class="description">${vid.name}</span>
+          </div>
+        </div>
+      `;
+      container.appendChild(item);
+    });
+
+    // Обработчики
+    document.querySelectorAll('.like-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation(); toggleLike(parseInt(btn.dataset.videoId), btn);
+      });
+    });
+    document.querySelectorAll('.comment-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation(); openComments(parseInt(btn.dataset.videoId));
+      });
+    });
+    document.querySelectorAll('.share-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => { e.stopPropagation(); shareVideo(); });
+    });
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const videoId = parseInt(btn.dataset.videoId);
+        if (confirm('Удалить это видео?')) {
+          deleteVideoById(videoId);
+        }
+      });
+    });
+    document.querySelectorAll('.subscribe-plus').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        const author = this.dataset.author;
+        handleSubscribeClick(author, this);
+      });
+    });
+    document.querySelectorAll('.message-btn').forEach(btn => {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        openChat(this.dataset.author);
+      });
+    });
+    document.querySelectorAll('.avatar-small').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const username = el.dataset.username;
+        openUserProfile(username);
+      });
+    });
+    document.querySelectorAll('.video-item').forEach((item, idx) => {
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('button') || e.target.closest('.avatar-small')) return;
+        togglePlayPause(idx);
+      });
+    });
+
+    // Обработчик сохранения
+    document.querySelectorAll('.save-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const videoId = parseInt(btn.dataset.videoId);
+        toggleSave(videoId, btn);
+      });
+    });
+
+    const videos = container.querySelectorAll('video');
+    if (videos.length > 0) {
+      videos[0].play().catch(()=>{});
+      currentFeedIndex = 0;
+    }
+    attachSwipe(container);
+    updateCommentCounts();
+  }
+
+  function toggleSave(videoId, btnElement) {
+    if (!currentUser) return;
+    let savedData = getSavedVideosData();
+    if (!savedData[currentUser.username]) savedData[currentUser.username] = [];
+    const userSaved = savedData[currentUser.username];
+    const index = userSaved.indexOf(videoId);
+    if (index === -1) {
+      userSaved.push(videoId);
+      btnElement.textContent = '📌';
+    } else {
+      userSaved.splice(index, 1);
+      btnElement.textContent = '📍';
+    }
+    saveSavedVideosData(savedData);
+    if (document.getElementById('profileScreen').style.display === 'block') {
+      const activeTab = document.querySelector('.profile-tab.active')?.dataset.tab;
+      if (activeTab === 'saved') updateProfileTabContent('saved');
+    }
+  }
+
+  async function deleteVideoById(videoId) {
+    await deleteVideo(videoId);
+    const video = allVideos.find(v => v.id === videoId);
+    if (video) URL.revokeObjectURL(video.url);
+    allVideos = allVideos.filter(v => v.id !== videoId);
+    const savedData = getSavedVideosData();
+    for (let user in savedData) {
+      savedData[user] = savedData[user].filter(id => id !== videoId);
+    }
+    saveSavedVideosData(savedData);
+    if (currentFeedIndex >= allVideos.length) currentFeedIndex = Math.max(0, allVideos.length - 1);
+    renderFeed();
+    if (document.getElementById('profileScreen').style.display === 'block') updateProfile();
+  }
+
+  function updateCommentCounts() {
+    const commentsData = getCommentsData();
+    document.querySelectorAll('.comment-btn').forEach(btn => {
+      const videoId = btn.dataset.videoId;
+      const comments = commentsData[videoId] || [];
+      btn.innerHTML = `💬<span>${comments.length}</span>`;
+    });
+  }
+
+  function togglePlayPause(index) {
+    const videos = document.querySelectorAll('#videoContainer video');
+    if (videos.length > index) {
+      const video = videos[index];
+      video.paused ? video.play().catch(()=>{}) : video.pause();
+    }
+  }
+
+  function handleSubscribeClick(author, button) {
+    if (!currentUser) return;
+    let subscriptionsData = getSubscriptionsData();
+    if (!subscriptionsData[author]) subscriptionsData[author] = [];
+    const isSubscribed = subscriptionsData[author].includes(currentUser.username);
+
+    if (isSubscribed) {
+      subscriptionsData[author] = subscriptionsData[author].filter(u => u !== currentUser.username);
+      saveSubscriptionsData(subscriptionsData);
+      updateSubscriptionUI(button, author, false);
+    } else {
+      subscriptionsData[author].push(currentUser.username);
+      saveSubscriptionsData(subscriptionsData);
+      updateSubscriptionUI(button, author, true);
+    }
+  }
+
+  function updateSubscriptionUI(button, author, isNowSubscribed) {
+    const userInfoDiv = button.parentElement;
+    const oldSubscribe = userInfoDiv.querySelector('.subscribe-plus');
+    const oldMessage = userInfoDiv.querySelector('.message-btn');
+    if (oldSubscribe) oldSubscribe.remove();
+    if (oldMessage) oldMessage.remove();
+
+    if (isNowSubscribed) {
+      const newSubBtn = document.createElement('button');
+      newSubBtn.className = 'subscribe-plus subscribed';
+      newSubBtn.dataset.author = author;
+      newSubBtn.textContent = '🔧';
+      newSubBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleSubscribeClick(author, newSubBtn);
+      });
+
+      const msgBtn = document.createElement('button');
+      msgBtn.className = 'message-btn';
+      msgBtn.dataset.author = author;
+      msgBtn.textContent = '✉️';
+      msgBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        openChat(author);
+      });
+
+      const avatar = userInfoDiv.querySelector('.avatar-small');
+      if (avatar) {
+        avatar.after(newSubBtn);
+        newSubBtn.after(msgBtn);
+      } else {
+        userInfoDiv.prepend(msgBtn);
+        userInfoDiv.prepend(newSubBtn);
+      }
+    } else {
+      const newSubBtn = document.createElement('button');
+      newSubBtn.className = 'subscribe-plus';
+      newSubBtn.dataset.author = author;
+      newSubBtn.textContent = '+';
+      newSubBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleSubscribeClick(author, newSubBtn);
+      });
+
+      const avatar = userInfoDiv.querySelector('.avatar-small');
+      if (avatar) {
+        avatar.after(newSubBtn);
+      } else {
+        userInfoDiv.prepend(newSubBtn);
+      }
+    }
+  }
+
+  function toggleLike(videoId, btnElement) {
+    if (!currentUser) return;
+    let likesData = getLikesData();
+    if (!likesData[videoId]) likesData[videoId] = { count: 0, users: [] };
+    const videoLikes = likesData[videoId];
+    const userIndex = videoLikes.users.indexOf(currentUser.username);
+    if (userIndex === -1) { videoLikes.users.push(currentUser.username); videoLikes.count++; }
+    else { videoLikes.users.splice(userIndex, 1); videoLikes.count--; }
+    saveLikesData(likesData);
+    const isLiked = videoLikes.users.includes(currentUser.username);
+    btnElement.innerHTML = `${isLiked ? '❤️‍🔥' : '🤍'}<span class="like-count">${videoLikes.count}</span>`;
+  }
+
+  function shareVideo() {
+    if (navigator.share) navigator.share({ title: 'Смотри моё видео!', url: window.location.href }).catch(()=>{});
+    else alert('Поделитесь ссылкой на эту страницу');
+  }
+
+  // ========== Комментарии ==========
+  function openComments(videoId) { currentOpenVideoId = videoId; document.getElementById('commentsModal').style.display = 'block'; renderComments(videoId); }
+  function closeComments() { document.getElementById('commentsModal').style.display = 'none'; currentOpenVideoId = null; }
+  function renderComments(videoId) {
+    const commentsData = getCommentsData();
+    const comments = commentsData[videoId] || [];
+    const list = document.getElementById('commentsList');
+    list.innerHTML = comments.map((c, idx) => `
+      <div class="comment-item ${currentUser && c.user === currentUser.username ? 'my-comment' : ''}">
+        <div class="comment-user">@${c.user}</div>
+        <div class="comment-text">${c.text}</div>
+        <button class="comment-delete" data-video-id="${videoId}" data-comment-index="${idx}">✕</button>
+      </div>
+    `).join('');
+    document.querySelectorAll('.comment-delete').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteComment(parseInt(btn.dataset.videoId), parseInt(btn.dataset.commentIndex));
+      });
+    });
+  }
+  function deleteComment(videoId, idx) {
+    if (!currentUser) return;
+    let commentsData = getCommentsData();
+    if (!commentsData[videoId]) return;
+    if (commentsData[videoId][idx].user !== currentUser.username) return alert('Можно удалить только свой комментарий');
+    commentsData[videoId].splice(idx, 1);
+    saveCommentsData(commentsData);
+    renderComments(videoId);
+    updateCommentCounts();
+  }
+  function addComment() {
+    if (!currentUser || !currentOpenVideoId) return;
+    const text = document.getElementById('commentInput').value.trim();
+    if (!text) return;
+    let commentsData = getCommentsData();
+    if (!commentsData[currentOpenVideoId]) commentsData[currentOpenVideoId] = [];
+    commentsData[currentOpenVideoId].push({ user: currentUser.username, text, timestamp: Date.now() });
+    saveCommentsData(commentsData);
+    document.getElementById('commentInput').value = '';
+    renderComments(currentOpenVideoId);
+    updateCommentCounts();
+  }
+
+  // ========== Чат (личные сообщения) ==========
+  function getChatKey(user1, user2) {
+    return [user1, user2].sort().join('_');
+  }
+
+  function openChat(partner) {
+    if (!currentUser) return;
+    currentChatPartner = partner;
+    document.getElementById('chatPartner').textContent = '@' + partner;
+    document.getElementById('chatModal').style.display = 'block';
+    checkChatSubscription();
+    renderChatMessages();
+  }
+
+  function closeChat() {
+    document.getElementById('chatModal').style.display = 'none';
+    currentChatPartner = null;
+  }
+
+  function checkChatSubscription() {
+    if (!currentUser || !currentChatPartner) return;
+    const subsData = getSubscriptionsData();
+    const isSubscribed = subsData[currentChatPartner]?.includes(currentUser.username);
+    document.getElementById('chatNotSubscribed').style.display = isSubscribed ? 'none' : 'block';
+    document.getElementById('chatInputArea').style.display = isSubscribed ? 'flex' : 'none';
+  }
+
+  function renderChatMessages() {
+    if (!currentUser || !currentChatPartner) return;
+    const chatData = getChatData();
+    const key = getChatKey(currentUser.username, currentChatPartner);
+    const messages = chatData[key] || [];
+    const container = document.getElementById('chatMessages');
+    container.innerHTML = messages.map(msg => {
+      const cls = msg.from === currentUser.username ? 'mine' : 'other';
+      return `<div class="chat-msg ${cls}"><strong>@${msg.from}:</strong> ${msg.text}</div>`;
+    }).join('');
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function sendMessage() {
+    if (!currentUser || !currentChatPartner) return;
+    const subsData = getSubscriptionsData();
+    if (!subsData[currentChatPartner]?.includes(currentUser.username)) {
+      alert('Вы должны быть подписаны, чтобы отправлять сообщения.');
+      return;
+    }
+    const text = document.getElementById('chatInput').value.trim();
+    if (!text) return;
+    const chatData = getChatData();
+    const key = getChatKey(currentUser.username, currentChatPartner);
+    if (!chatData[key]) chatData[key] = [];
+    chatData[key].push({ from: currentUser.username, text, timestamp: Date.now() });
+    saveChatData(chatData);
+    document.getElementById('chatInput').value = '';
+    renderChatMessages();
+  }
+
+  function deleteCurrentChat() {
+    if (!currentUser || !currentChatPartner) return;
+    if (!confirm('Удалить всю переписку с @' + currentChatPartner + '?')) return;
+    const chatData = getChatData();
+    const key = getChatKey(currentUser.username, currentChatPartner);
+    delete chatData[key];
+    saveChatData(chatData);
+    closeChat();
+    if (document.getElementById('chatsScreen').style.display === 'block') {
+      renderChatsList();
+    }
+  }
+
+  // ========== Список чатов ==========
+  function renderChatsList() {
+    if (!currentUser) return;
+    const chatData = getChatData();
+    const avatarsData = getAvatarsData();
+    const listContainer = document.getElementById('chatsList');
+    const noChatsMsg = document.getElementById('noChatsMsg');
+    listContainer.innerHTML = '';
+
+    const partners = new Set();
+    for (let key in chatData) {
+      if (chatData[key].length === 0) continue;
+      const users = key.split('_');
+      if (users.includes(currentUser.username)) {
+        partners.add(users.find(u => u !== currentUser.username));
+      }
+    }
+
+    if (partners.size === 0) {
+      noChatsMsg.style.display = 'block';
+      return;
+    }
+    noChatsMsg.style.display = 'none';
+
+    partners.forEach(partner => {
+      const key = getChatKey(currentUser.username, partner);
+      const messages = chatData[key] || [];
+      const lastMsg = messages[messages.length - 1] || {};
+      const avatar = avatarsData[partner];
+      const item = document.createElement('div');
+      item.className = 'chat-item';
+      item.innerHTML = `
+        ${avatar ? `<img src="${avatar}">` : '<div style="width:50px;height:50px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;">👤</div>'}
+        <div class="chat-item-info">
+          <div class="chat-item-name">@${partner}</div>
+          <div class="chat-item-last">${lastMsg.text || 'Нет сообщений'}</div>
+        </div>
+      `;
+      item.addEventListener('click', () => openChat(partner));
+      listContainer.appendChild(item);
+    });
+  }
+
+  // ========== Свайпы ==========
+  function attachSwipe(container) {
+    let startY = 0;
+    container.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; }, {passive: true});
+    container.addEventListener('touchend', (e) => {
+      let endY = e.changedTouches[0].clientY;
+      let diff = startY - endY;
+      if (Math.abs(diff) < 30) return;
+      const videos = container.querySelectorAll('video');
+      if (!videos.length) return;
+      if (diff > 0 && currentFeedIndex < allVideos.length - 1) currentFeedIndex++;
+      else if (diff < 0 && currentFeedIndex > 0) currentFeedIndex--;
+      else return;
+      videos.forEach((v, i) => {
+        if (i === currentFeedIndex) { v.currentTime = 0; v.play().catch(()=>{}); v.muted = !isSoundOn; }
+        else v.pause();
+      });
+      container.style.transition = 'transform 0.3s ease';
+      container.style.transform = `translateY(-${currentFeedIndex * 100}%)`;
+    });
+  }
+
+  // ========== Загрузка видео ==========
+  let selectedFile = null;
+  document.getElementById('videoInput').addEventListener('change', (e) => {
+    selectedFile = e.target.files[0];
+    document.getElementById('uploadStatus').textContent = selectedFile ? `Выбран: ${selectedFile.name}` : '';
+  });
+  async function uploadVideo() {
+    if (!selectedFile || !currentUser) return alert('Выберите видео и войдите');
+    await saveVideo(selectedFile, selectedFile.name, currentUser.username);
+    selectedFile = null; document.getElementById('videoInput').value = '';
+    await loadAllVideos();
+    switchScreen('feedScreen');
+  }
+
+  // ========== Профиль пользователя ==========
+  function switchProfileTab(tab) {
+    document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`.profile-tab[data-tab="${tab}"]`).classList.add('active');
+    document.getElementById('profileVideos').style.display = tab === 'videos' ? 'flex' : 'none';
+    document.getElementById('profileSaved').style.display = tab === 'saved' ? 'flex' : 'none';
+    document.getElementById('profileSubscriptions').style.display = tab === 'subscriptions' ? 'block' : 'none';
+    document.getElementById('profileSubscribers').style.display = tab === 'subscribers' ? 'block' : 'none';
+    updateProfileTabContent(tab);
+  }
+
+  function updateProfile() {
+    if (!currentUser) return;
+    document.getElementById('profileName').textContent = '@' + currentUser.username;
+    loadProfileAvatar();
+    const subs = (getSubscriptionsData()[currentUser.username] || []).length;
+    document.getElementById('subscribersCount').textContent = `${subs} подписчиков`;
+    const activeTab = document.querySelector('.profile-tab.active')?.dataset.tab || 'videos';
+    updateProfileTabContent(activeTab);
+  }
+
+  function updateProfileTabContent(tab) {
+    if (tab === 'videos') {
+      const myVideos = allVideos.filter(v => v.user === currentUser.username);
+      document.getElementById('profileVideoCount').textContent = `${myVideos.length} видео`;
+      const container = document.getElementById('profileVideos');
+      container.innerHTML = '';
+      myVideos.forEach(vid => {
+        const video = document.createElement('video');
+        video.src = vid.url; video.muted = true; video.loop = true; video.playsInline = true;
+        Object.assign(video.style, { width:'100px', height:'150px', objectFit:'cover', margin:'5px', borderRadius:'5px' });
+        video.onclick = () => {
+          const idx = allVideos.findIndex(v => v.id === vid.id);
+          if (idx !== -1) {
+            currentFeedIndex = idx;
+            switchScreen('feedScreen');
+            setTimeout(() => {
+              const feedVids = document.querySelectorAll('#videoContainer video');
+              if (feedVids.length > idx) {
+                document.getElementById('videoContainer').style.transform = `translateY(-${idx * 100}%)`;
+                feedVids.forEach((v,i) => {
+                  if (i === idx) { v.currentTime = 0; v.play().catch(()=>{}); v.muted = !isSoundOn; }
+                  else v.pause();
+                });
+              }
+            }, 300);
+          }
+        };
+        container.appendChild(video);
+      });
+    } else if (tab === 'saved') {
+      const savedData = getSavedVideosData();
+      const userSaved = savedData[currentUser.username] || [];
+      const savedVideos = allVideos.filter(v => userSaved.includes(v.id));
+      document.getElementById('profileVideoCount').textContent = `${savedVideos.length} сохранено`;
+      const container = document.getElementById('profileSaved');
+      container.innerHTML = '';
+      if (savedVideos.length === 0) {
+        container.innerHTML = '<p style="text-align:center; opacity:0.5;">Нет сохранённых видео</p>';
+        return;
+      }
+      savedVideos.forEach(vid => {
+        const video = document.createElement('video');
+        video.src = vid.url; video.muted = true; video.loop = true; video.playsInline = true;
+        Object.assign(video.style, { width:'100px', height:'150px', objectFit:'cover', margin:'5px', borderRadius:'5px' });
+        video.onclick = () => {
+          const idx = allVideos.findIndex(v => v.id === vid.id);
+          if (idx !== -1) {
+            currentFeedIndex = idx;
+            switchScreen('feedScreen');
+            setTimeout(() => {
+              const feedVids = document.querySelectorAll('#videoContainer video');
+              if (feedVids.length > idx) {
+                document.getElementById('videoContainer').style.transform = `translateY(-${idx * 100}%)`;
+                feedVids.forEach((v,i) => {
+                  if (i === idx) { v.currentTime = 0; v.play().catch(()=>{}); v.muted = !isSoundOn; }
+                  else v.pause();
+                });
+              }
+            }, 300);
+          }
+        };
+        container.appendChild(video);
+      });
+    } else if (tab === 'subscriptions') {
+      const subsData = getSubscriptionsData();
+      const avatarsData = getAvatarsData();
+      const container = document.getElementById('profileSubscriptions');
+      const subscribedTo = Object.entries(subsData).filter(([author, users]) => users.includes(currentUser.username)).map(([author]) => author);
+      container.innerHTML = subscribedTo.length ? subscribedTo.map(author => `
+        <div class="sub-item">
+          ${avatarsData[author] ? `<img src="${avatarsData[author]}">` : '<div style="width:40px;height:40px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;">👤</div>'}
+          <span>@${author}</span>
+        </div>
+      `).join('') : '<p style="text-align:center; opacity:0.5;">Нет подписок</p>';
+    } else if (tab === 'subscribers') {
+      const subsData = getSubscriptionsData();
+      const avatarsData = getAvatarsData();
+      const subs = subsData[currentUser.username] || [];
+      const container = document.getElementById('profileSubscribers');
+      container.innerHTML = subs.length ? subs.map(user => `
+        <div class="sub-item">
+          ${avatarsData[user] ? `<img src="${avatarsData[user]}">` : '<div style="width:40px;height:40px;border-radius:50%;background:#333;display:flex;align-items:center;justify-content:center;">👤</div>'}
+          <span>@${user}</span>
+        </div>
+      `).join('') : '<p style="text-align:center; opacity:0.5;">Нет подписчиков</p>';
+    }
+  }
+
+  // ========== Профиль другого пользователя ==========
+  function getTotalLikes(username) {
+    const likesData = getLikesData();
+    let total = 0;
+    allVideos.forEach(v => {
+      if (v.user === username) {
+        total += (likesData[v.id]?.count || 0);
+      }
+    });
+    return total;
+  }
+  function openUserProfile(username) {
+    if (username === currentUser.username) {
+      switchScreen('profileScreen');
+      return;
+    }
+    const avatars = getAvatarsData();
+    const avatar = avatars[username];
+    document.getElementById('modalAvatar').src = avatar || '';
+    document.getElementById('modalAvatar').style.display = avatar ? 'block' : 'none';
+    document.getElementById('modalDefaultAvatar').style.display = avatar ? 'none' : 'flex';
+    document.getElementById('modalUsername').textContent = '@' + username;
+
+    const subsData = getSubscriptionsData();
+    const subscribersCount = (subsData[username] || []).length;
+    const subscriptionsCount = Object.entries(subsData).filter(([author, users]) => users.includes(username)).length;
+    const likesCount = getTotalLikes(username);
+    document.getElementById('modalStats').innerHTML = `
+      Подписчики: ${subscribersCount} | Подписки: ${subscriptionsCount} | Лайки: ${likesCount}
+    `;
+
+    const userVideos = allVideos.filter(v => v.user === username);
+    const container = document.getElementById('modalVideos');
+    container.innerHTML = '';
+    userVideos.forEach(vid => {
+      const video = document.createElement('video');
+      video.src = vid.url; video.muted = true; video.loop = true; video.playsInline = true;
+      Object.assign(video.style, { width:'100px', height:'150px', objectFit:'cover', margin:'5px', borderRadius:'5px' });
+      video.onclick = () => {
+        const idx = allVideos.findIndex(v => v.id === vid.id);
+        if (idx !== -1) {
+          currentFeedIndex = idx;
+          switchScreen('feedScreen');
+          closeUserProfile();
+          setTimeout(() => {
+            const feedVids = document.querySelectorAll('#videoContainer video');
+            if (feedVids.length > idx) {
+              document.getElementById('videoContainer').style.transform = `translateY(-${idx * 100}%)`;
+              feedVids.forEach((v,i) => {
+                if (i === idx) { v.currentTime = 0; v.play().catch(()=>{}); v.muted = !isSoundOn; }
+                else v.pause();
+              });
+            }
+          }, 300);
+        }
+      };
+      container.appendChild(video);
+    });
+    document.getElementById('userProfileModal').style.display = 'block';
+  }
+  function closeUserProfile() {
+    document.getElementById('userProfileModal').style.display = 'none';
+  }
+
+  // ========== Старт ==========
+  openDB().then(checkAuth).catch(err => alert('Ошибка БД: ' + err));
+</script>
+</body>
+</html>
